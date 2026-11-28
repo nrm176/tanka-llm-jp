@@ -437,6 +437,51 @@ strict arm では同じ逸脱が `mora_count` (-10) と正しくラベルされ�
 
 ---
 
+## 5.10 モデル A/B: llm-jp-4-8b-thinking vs llm-jp-4-8b-instruct — instruct は不採用 (2026-11-28)
+
+**背景**: `app/docs/model-migration-nonthinking-instruct.md` §8.2 に事前登録した移行 A/B。問い = 非-thinking の兄弟
+(SFT only) に替えると、質を落とさずに暴走系の浪費 (所要・schema_invalid・attempts) を減らせるか。
+
+**設計**: `eval_themes_x12.json` (n=12)、main 90ef659、`TANKA_*` 全て既定 (拍数重み 12/12/25 の新尺度、sc OFF)。
+blocked (thinking → instruct)、arm ごとに unload → `lms load --context-length 32768`、`caffeinate -dims`、
+`TANKA_EVAL_MODEL` でセッション固定 (結果 JSON `_model` で確認済み)。失敗記憶は**リセットせず** (ユーザーの蓄積記憶を保護)
+→ thinking のみ蓄積教訓あり = incumbent 有利の非対称が残る (ただし下記の差はこの非対称で説明できる大きさではない)。
+
+**互換性の前段 (重要)**: 既存の `mosh-hf/llm-jp-4-8b-instruct` (Q4_K_M) は LM Studio で**全リクエストが HTTP 500**
+(`"output does not match the expected peg-native format"`)。モデルは `<|channel|> final<|message|>` と channel 名の前に
+空白を生成し、LM Studio (llama.cpp) の harmony パーサが解釈できない。チャットテンプレは thinking 版と同一 (生成プロンプト
+末尾 `<|start|>assistant`、thinking 版は `...<|channel|>analysis<|message|>` を prefill) なので**GGUF 変換側の差**と見られる。
+per-model テンプレ上書き (`~/.lmstudio/.internal/user-concrete-model-default-config`) は headless サーバに効かなかった。
+→ **`mmnga-o/llm-jp-4-8b-instruct` Q4_K_S** (thinking と同じ配布元・同じ量子化) に差し替えたところ `<|channel|>final` を
+正しく生成し互換。instruct arm はこちらで測定 (量子化も揃うので交絡が減った)。
+
+| 指標 (n=12) | thinking | instruct | Δ |
+|---|---|---|---|
+| **avg_final_score** | **85.42** | 17.17 | **−68.25** (事前登録の不採用ライン −5.6 の 12 倍) |
+| 90-100 産出 | 3/12 | 0/12 | 天井喪失ラインにも該当 |
+| 0-39 | 0 | 10 | |
+| first-pass / overall pass | 33% / 92% | 8% / 8% | |
+| avg attempts | 2.00 | 3.83 | |
+| plateau 打ち切り | 8% | 92% | refine で改善しない |
+| 所要 (12 題) | 32 分 | 3.4 分 | 速いのは plateau で早期に諦めるため |
+| `mora_count` (critical) 出現 | 2 | 88 | 主因 |
+
+per-theme: thinking [88, 43, 100, 83, 92, 88, 88, 85, 82, 88, 88, 100] (前半 82.3 / 後半 88.5、劣化の兆候なし) /
+instruct [40, 4, 23, 0, 9, 0, 19, 88, 10, 13, 0, 0]。
+
+**中身の観察**: instruct の出力は全て valid JSON・5 句で、score 0 は schema 事故ではなく**拍数の大崩れ** (句に 9〜15 拍、
+「朝焼けの / 通学路に / 薄紅の桜並木が / …」のように plan の散文をそのまま句に切る)。critique を受けても直らず plateau。
+RAG 作例の丸写し (「ひさかたの / 光のどけき / 春の日に」= 古今集) も 1 件。
+
+**結論**: 事前登録の判定表どおり **不採用**。既定は `llm-jp-4-8b-thinking` のまま。thinking 版の DPO が担っていたのは
+「暴走」だけでなく **拍の自己整形そのもの**であり、thinking を外すと validator+refine では吸収できない (gemma/gpt-oss は
+吸収できた — §6 のモデル順位反転とは逆の結果。差は refine 応答性で、instruct は critique にほぼ反応しない)。
+確認 run は不要 (差がノイズ下限の 12 倍)。浪費問題 (json_repaired・発熱) への手は、モデル交換ではなく thinking 内で探す。
+
+**新尺度の thinking baseline**: avg 85.42 / first-pass 33% / 90-100 3/12。旧尺度 (2026-06、77.2 / 75% / 6/12) とは比較しない。
+
+---
+
 ## 6. Phase 3 への入口（次の実験候補）
 
 | 実験 | ツール | 問い |

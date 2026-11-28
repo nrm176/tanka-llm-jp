@@ -127,7 +127,8 @@
 | 項目 | 状況 |
 |---|---|
 | `llm-jp-4-8b-instruct` の存在・型・入手性 | **確認済み** (公開情報・GGUF 実在) |
-| 同モデルのパイプライン性能 (zero率/名歌力/first-pass) | **未測定** (層 D プローブも未実施)。§5 の eval で確定必須 |
+| 同モデルのパイプライン性能 (zero率/名歌力/first-pass) | **測定済み → 不採用** (2026-11-28、§8.5 / FINDINGS §5.10)。avg 17.2 vs thinking 85.4 |
+| GGUF の LM Studio 互換性 | mosh-hf 版 ✗ (harmony パース 500) / **mmnga-o 版 ✓** (§8.5) |
 | Qwen3-30B-A3B-Instruct-2507 の非-thinking 性 | **確認済み** (`<think>` 非生成が公式仕様) |
 | Qwen3 Swallow の reasoning 型 (回避理由) | **確認済み** (公式が reasoning-type と明記) |
 | llm-jp-4-32b-a3b の instruct/GGUF 有無 | **未確認** (要調査) |
@@ -261,3 +262,22 @@ TANKA_EVAL_MODEL=<instruct-model-id> caffeinate -dims \
   CLAUDE.md 冒頭/関連節 (§6.16 等) を書き換え。mongo の `settings.model` 永続値が旧モデルを
   指したままにならないか確認 (POST /api/model で上書き)。確認 run (50 題 or 再 run) を経てから
 - **不採用/判定不能の場合**: instruct をセッション固定の選択肢として README に記載して終了
+
+### 8.5 結果 (2026-11-28) — **不採用**
+
+| 指標 (n=12、新尺度) | thinking | instruct (mmnga-o Q4_K_S) |
+|---|---|---|
+| avg_final_score | **85.42** | 17.17 (Δ −68.25、不採用ライン −5.6) |
+| 90-100 | 3/12 | 0/12 (天井喪失ラインにも該当) |
+| first-pass / pass | 33% / 92% | 8% / 8% |
+| attempts / plateau | 2.00 / 8% | 3.83 / 92% |
+| 所要 | 32 分 | 3.4 分 (plateau で早期に諦めるため) |
+
+- 事前登録の判定表で第 1 行 (「avg が −5.6 を超えて低い → 不採用」) と第 4 行 (90-100 半減以下) の両方に該当。確認 run 不要
+- instruct の score 0 は schema 事故ではなく拍数の大崩れ (句に 9〜15 拍)。critique を受けても直らない
+- **互換性**: 当初の `mosh-hf` 版 GGUF は `<|channel|> final` (空白入り) を生成し LM Studio が全件 HTTP 500。
+  テンプレは同一なので GGUF 変換の差。`mmnga-o` 版 (thinking と同じ配布元・量子化) で測定した
+- 失敗記憶はリセットせず (thinking のみ蓄積教訓あり)。差はこの非対称で説明できる大きさではない
+- README へのセッション固定選択肢としての記載 (§8.4) は**見送り**: avg 17 のモデルを選択肢として案内する価値がないため
+- 既定は `llm-jp-4-8b-thinking` のまま。浪費 (json_repaired・発熱) 対策はモデル交換ではなく thinking 内で探す
+- 詳細: `app/backend/eval/FINDINGS.md` §5.10
