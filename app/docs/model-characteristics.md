@@ -37,6 +37,7 @@
 | **google/gemma-4-e4b** | ✓? | — | — | 0/2 | — | 小型 (7.5B)。少数だが出力した。未測定 |
 | **qwen3-swallow-30b-a3b-rl** | **✗** | — | 全失敗 | — | 構造的不適合 (§4)。`</think>` 不到達→content 空 |
 | **google/gemma-4-26b-a4b-qat** | **✗** | — | 全失敗 | — | 同上。小タスクは可、compose で発散 |
+| **llm-jp-4-8b-instruct** (mmnga-o Q4_K_S) | ✓ | 17.2 ※新尺度 | 8% | 0 (拍数で崩壊) | ~3分 | **不採用** (2026-11-28)。拍数を整形できず refine にも反応しない。同条件 thinking は 85.4 (FINDINGS §5.10)。mosh-hf 版 GGUF は LM Studio で 500 (**✗**) |
 | google/gemma-4-12b | ? | — | — | — | 未テスト |
 | nvidia/nemotron-3-nano-omni | ? | — | — | — | 未テスト |
 
@@ -140,11 +141,17 @@ llm-jp は 75% を一発で決める最高のドラフターだが、**17% の�
   自己検証暴走を誘発 + `</think>` 不到達 → アプリが読む content が空のまま
 - **教訓**: thinking 暴走の病理は**モデル非依存** (8B でも 30B でも再現)。規模では解決しない
 
-### 3.5 未測定 (gemma-4-12b / gemma-4-e4b / nemotron-3-nano-omni / llm-jp-4-8b-instruct)
+### 3.5 測定済み・不採用: llm-jp-4-8b-instruct (2026-11-28)
 
-- **llm-jp-4-8b-instruct** ★移行の最有力候補: 現行既定の**非-thinking 兄弟** (SFT only・DPO なし)。
-  同族ゆえ日本語質の天井を保ったまま 17% 暴走を構造的に消せる見込み。**未測定**。
-  調査記録と導入パスは [model-migration-nonthinking-instruct.md](./model-migration-nonthinking-instruct.md)
+- 現行既定の**非-thinking 兄弟** (SFT only・DPO なし)。事前登録 A/B (n=12、新尺度) で **avg 17.2 vs thinking 85.4**、
+  90-100 は 0/12。出力は valid JSON だが句が 9〜15 拍に崩れ、critique を受けても plateau (92%)。**不採用**
+  (FINDINGS §5.10)。「同族なら質の天井を保てる」見込みは外れた — 拍の自己整形は thinking 版 (DPO) 側の能力だった
+- **GGUF の罠**: `mosh-hf/llm-jp-4-8b-instruct-GGUF` は `<|channel|> final` (空白入り) を生成し LM Studio の harmony
+  パーサが全件 500。`mmnga-o/llm-jp-4-8b-instruct-gguf` は正常。**同じモデルでも GGUF 変換元で互換性が変わる**
+- 調査記録と runbook は [model-migration-nonthinking-instruct.md](./model-migration-nonthinking-instruct.md)
+
+### 3.6 未測定 (gemma-4-12b / gemma-4-e4b / nemotron-3-nano-omni)
+
 - **gemma-4-e4b** (7.5B): モデル切替検証で n=2 [79, 87] を産出 (互換の可能性)。要正式測定
 - **gemma-4-12b / nemotron-3-nano-omni**: 未テスト。gemma-4 系は 26b が不適合だったため
   12b も同型リスクあり。導入時は必ず §5 のプローブを先行させること

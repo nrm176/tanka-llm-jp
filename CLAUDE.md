@@ -308,6 +308,16 @@ validator / reading が fail-loud で起動を止める (silent degrade しな�
   が崩れている。プロンプトにキー名を明記する対策も入れたが、**誤記そのものは書いていない** —
   §6.4 の春アトラクターの教訓どおり、提示した例はモデルに写されるため
 
+
+### 6.20 同じモデルでも GGUF の変換元で LM Studio 互換性が変わる (2026-11 に実測)
+
+- `mosh-hf/llm-jp-4-8b-instruct-GGUF` は harmony のチャネル見出しを `<|channel|> final` (空白入り) で生成し、
+  LM Studio の peg パーサが **全リクエスト HTTP 500** (`"does not match the expected peg-native format"`)。
+  `mmnga-o` 版は同じテンプレで正常。テンプレ上書き (`user-concrete-model-default-config`) は headless サーバに効かなかった
+- 診断: `~/.lmstudio/server-logs/` の `common_chat_peg_parse: unparsed peg-native output` 行に生の出力が出る。
+  `/v1/completions` (テンプレなし) が通るならモデルではなくチャット層の問題
+- なお instruct 版は互換版でも **avg 17 vs thinking 85 で不採用** (FINDINGS §5.10)。非-thinking 化で拍の自己整形能力が消える
+
 ---
 
 ## 7. 設計上の重要な決定 (覆さないように)
